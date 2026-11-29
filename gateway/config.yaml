@@ -1,40 +1,101 @@
 # Configuração do AI Gateway (LiteLLM Proxy).
-# A aplicação só conhece os nomes lógicos (model_name). O modelo físico, o provider e a
-# credencial de cada capacidade ficam aqui. Trocar o modelo de uma capacidade = editar
-# este arquivo e rodar `docker compose restart gateway`.
+#
+# A aplicação só conhece os quatro nomes lógicos das capacidades (ticket-classification,
+# reply-suggestion, topics-report, order-extraction). O modelo físico, o provider, a credencial,
+# o timeout e a cadeia de fallback de cada capacidade ficam aqui.
+#
+# Trocar o modelo físico de uma capacidade = editar o `model` do destino desejado neste arquivo
+# e rodar `docker compose restart gateway`. A aplicação não é reconstruída nem reiniciada.
+#
+# Cada capacidade tem até três destinos (ADR 0004):
+#   <capacidade>           primário (large)
+#   <capacidade>.fallback  fallback técnico: o large equivalente no OUTRO provider
+#   <capacidade>.weak      modelo fraco (mini), só nas capacidades em que o produto aceita
+#                          uma resposta pior (F1, F2 e F3; a F4 falha explicitamente)
+# Os nomes .fallback e .weak são internos do gateway: a chave da aplicação só pode pedir os
+# quatro nomes lógicos.
+
+x-openai: &openai
+  api_base: http://provider-fake:8090/openai/v1
+  api_key: os.environ/FAKE_OPENAI_KEY
+x-anthropic: &anthropic
+  api_base: http://provider-fake:8090/anthropic
+  api_key: os.environ/FAKE_ANTHROPIC_KEY
+
+# Preços do README do provider simulado (US$ por token); sem eles o custo seria zero e
+# nenhum orçamento estouraria.
+x-price-gpt-large: &price-gpt-large {input_cost_per_token: 0.0000025, output_cost_per_token: 0.00001}
+x-price-gpt-mini: &price-gpt-mini {input_cost_per_token: 0.00000015, output_cost_per_token: 0.0000006}
+x-price-claude-large: &price-claude-large {input_cost_per_token: 0.000003, output_cost_per_token: 0.000015}
+x-price-claude-mini: &price-claude-mini {input_cost_per_token: 0.0000008, output_cost_per_token: 0.000004}
 
 model_list:
-  # F1: classificar ticket
+  # ---------- F1: classificar ticket (síncrono, saída curta: ~1,1 s no large) ----------
   - model_name: ticket-classification
-    litellm_params:
-      model: openai/gpt-fake-large
-      api_base: http://provider-fake:8090/openai/v1
-      api_key: os.environ/FAKE_OPENAI_KEY
-    model_info: {input_cost_per_token: 0.0000025, output_cost_per_token: 0.00001}
+    litellm_params: {model: openai/gpt-fake-large, timeout: 4, <<: *openai}
+    model_info: *price-gpt-large
+  - model_name: ticket-classification.fallback
+    litellm_params: {model: anthropic/claude-fake-large, timeout: 4, <<: *anthropic}
+    model_info: *price-claude-large
+  - model_name: ticket-classification.weak
+    litellm_params: {model: openai/gpt-fake-mini, timeout: 4, <<: *openai}
+    model_info: *price-gpt-mini
 
-  # F2: sugerir resposta
+  # ---------- F2: sugerir resposta (streaming; 0,8 s até o primeiro token no large) ----------
   - model_name: reply-suggestion
-    litellm_params:
-      model: anthropic/claude-fake-large
-      api_base: http://provider-fake:8090/anthropic
-      api_key: os.environ/FAKE_ANTHROPIC_KEY
-    model_info: {input_cost_per_token: 0.000003, output_cost_per_token: 0.000015}
+    litellm_params: {model: anthropic/claude-fake-large, timeout: 4, stream_timeout: 4, <<: *anthropic}
+    model_info: *price-claude-large
+  - model_name: reply-suggestion.fallback
+    litellm_params: {model: openai/gpt-fake-large, timeout: 4, stream_timeout: 4, <<: *openai}
+    model_info: *price-gpt-large
+  - model_name: reply-suggestion.weak
+    litellm_params: {model: anthropic/claude-fake-mini, timeout: 4, stream_timeout: 4, <<: *anthropic}
+    model_info: *price-claude-mini
 
-  # F3: relatório de temas
+  # ---------- F3: relatório de temas (assíncrono; ~10 s por lote de 150 tickets no large) ----------
   - model_name: topics-report
-    litellm_params:
-      model: anthropic/claude-fake-large
-      api_base: http://provider-fake:8090/anthropic
-      api_key: os.environ/FAKE_ANTHROPIC_KEY
-    model_info: {input_cost_per_token: 0.000003, output_cost_per_token: 0.000015}
+    litellm_params: {model: anthropic/claude-fake-large, timeout: 15, <<: *anthropic}
+    model_info: *price-claude-large
+  - model_name: topics-report.fallback
+    litellm_params: {model: openai/gpt-fake-large, timeout: 15, <<: *openai}
+    model_info: *price-gpt-large
+  - model_name: topics-report.weak
+    litellm_params: {model: anthropic/claude-fake-mini, timeout: 15, <<: *anthropic}
+    model_info: *price-claude-mini
 
-  # F4: extrair dados do pedido
+  # ---------- F4: extrair dados do pedido (síncrono; sem modelo fraco) ----------
   - model_name: order-extraction
-    litellm_params:
-      model: openai/gpt-fake-large
-      api_base: http://provider-fake:8090/openai/v1
-      api_key: os.environ/FAKE_OPENAI_KEY
-    model_info: {input_cost_per_token: 0.0000025, output_cost_per_token: 0.00001}
+    litellm_params: {model: openai/gpt-fake-large, timeout: 4, <<: *openai}
+    model_info: *price-gpt-large
+  - model_name: order-extraction.fallback
+    litellm_params: {model: anthropic/claude-fake-large, timeout: 4, <<: *anthropic}
+    model_info: *price-claude-large
+
+router_settings:
+  # Cadeia de fallback, na ordem. A F4 não tem .weak: sem large, falha explicitamente.
+  fallbacks:
+    - ticket-classification: [ticket-classification.fallback, ticket-classification.weak]
+    - reply-suggestion: [reply-suggestion.fallback, reply-suggestion.weak]
+    - topics-report: [topics-report.fallback, topics-report.weak]
+    - order-extraction: [order-extraction.fallback]
+  # Retry limitado, com backoff exponencial (0,5 s × 2^n + jitter, ou o Retry-After do 429),
+  # só para falhas transitórias. Timeout não é repetido: o destino já consumiu o orçamento de
+  # latência, então vai direto para o próximo destino da cadeia.
+  num_retries: 2
+  retry_policy:
+    InternalServerErrorRetries: 2
+    RateLimitErrorRetries: 2
+    ServiceUnavailableErrorRetries: 2
+    TimeoutErrorRetries: 0
+    BadRequestErrorRetries: 0
+    AuthenticationErrorRetries: 0
+    ContentPolicyViolationErrorRetries: 0
+  # Sem cooldown (que funciona como um circuit breaker, fora do escopo): cada requisição tenta
+  # de fato cada destino, e /admin/calls mostra exatamente as tentativas declaradas no README.
+  disable_cooldowns: true
+
+litellm_settings:
+  drop_params: true
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

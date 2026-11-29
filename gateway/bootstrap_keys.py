@@ -52,10 +52,9 @@ def main() -> None:
         specs = json.load(f)["keys"]
     for spec in specs:
         spec = {k: resolve(v) for k, v in spec.items()}
-        status, body = request("POST", "/key/generate", spec)
-        if status != 200:
-            # já existe (reinício do gateway com o mesmo banco): reaplica a configuração
-            status, body = request("POST", "/key/update", spec)
+        exists = request("GET", f"/key/info?key={spec['key']}")[0] == 200
+        # Num reinício do gateway (mesmo banco), a chave já existe: reaplica a configuração.
+        status, body = request("POST", "/key/update" if exists else "/key/generate", spec)
         if status != 200:
             sys.exit(f"falha ao provisionar a chave {spec.get('key_alias')}: {status} {body}")
         print(f"chave provisionada: {spec.get('key_alias')}", flush=True)
