@@ -1,14 +1,32 @@
-"""F3 — POST /reports/topics (v1: síncrono).
+"""F3 — POST /reports/topics.
 
-Usa um período de dois dias (274 tickets, dois lotes de 150), que cabe nos 30 s da borda
-e fixa como os lotes são somados. O mês inteiro não cabe na v1: é a dor 1 do diagnóstico.
+Na main a F3 passou a Asynchronous Request-Reply (ADR 0003): 202 + polling do status + 303
+para o resultado. O relatório obtido é exatamente o fixado na v1-coupled.
 """
+
+import time
 
 from .conftest import golden
 
 
+def wait_report(client, body, deadline_s=120):
+    r = client.post("/reports/topics", json=body)
+    assert r.status_code == 202
+    status_url = r.headers["location"]
+    assert int(r.headers["retry-after"]) > 0
+    start = time.monotonic()
+    while time.monotonic() - start < deadline_s:
+        s = client.get(status_url)
+        if s.status_code == 303:
+            return client.get(s.headers["location"])
+        assert s.status_code == 200
+        assert s.json()["state"] in {"pending", "running"}, s.json()
+        time.sleep(1)
+    raise AssertionError("relatório não ficou pronto a tempo")
+
+
 def test_relatorio_de_dois_dias(client):
-    r = client.post("/reports/topics", json={"start": "2026-08-01", "end": "2026-08-02"})
+    r = wait_report(client, {"start": "2026-08-01", "end": "2026-08-02"})
     assert r.status_code == 200
     body = r.json()
     assert body["total_tickets"] == 274
@@ -17,7 +35,7 @@ def test_relatorio_de_dois_dias(client):
 
 
 def test_periodo_sem_tickets(client):
-    r = client.post("/reports/topics", json={"start": "2025-01-01", "end": "2025-01-31"})
+    r = wait_report(client, {"start": "2025-01-01", "end": "2025-01-31"})
     assert r.status_code == 200
     assert r.json() == {"start": "2025-01-01", "end": "2025-01-31", "total_tickets": 0, "topics": []}
 
