@@ -1,0 +1,9 @@
+{
+  "keys": [
+    {
+      "key": "env:HELPDESK_GATEWAY_KEY",
+      "key_alias": "helpdesk-app",
+      "models": ["ticket-classification", "reply-suggestion", "topics-report", "order-extraction"]
+    }
+  ]
+}
