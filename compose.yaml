@@ -59,7 +59,7 @@ services:
       provider-fake:
         condition: service_healthy
 
-  # Banco do gateway: chaves virtuais, orçamentos e gasto por chave (ADR 0005).
+  # Banco do gateway: chaves virtuais, orçamentos e gasto por chave (ADR 0007).
   gateway-db:
     image: postgres:16-alpine
     environment:
