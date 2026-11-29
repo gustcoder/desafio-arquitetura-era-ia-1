@@ -1,12 +1,20 @@
+"""Ponto de composição: lê a configuração do ambiente, monta os adaptadores e expõe as rotas."""
+
+import os
+
 from fastapi import FastAPI
 
 from . import classification, extraction, report, suggestion
 from .adapters.gateway import GatewayClient
+from .adapters.tickets import JsonlTicketSource
 from .schemas import (Classification, OrderData, PeriodInput, ReplySuggestion, TicketInput,
                       TopicsReport)
 
+gateway = GatewayClient(base_url=os.environ["GATEWAY_URL"], api_key=os.environ["GATEWAY_API_KEY"],
+                        timeout_s=float(os.environ.get("GATEWAY_TIMEOUT_S", "60")))
+tickets = JsonlTicketSource(os.environ.get("TICKETS_FILE", "/data/tickets.jsonl"))
+
 app = FastAPI(title="Helpdesk")
-gateway = GatewayClient()
 
 
 @app.get("/health")
@@ -31,4 +39,4 @@ def extract_order_data(ticket: TicketInput) -> OrderData:
 
 @app.post("/reports/topics")
 def topics_report(period: PeriodInput) -> TopicsReport:
-    return report.topics(period, gateway)
+    return report.topics(period, gateway, tickets)

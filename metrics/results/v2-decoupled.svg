@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="520" font-family="sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="white"/>
+<text x="70" y="30" font-size="16" font-weight="bold">A × I — v2-decoupled</text>
+<polygon points="70,450 260.0,450 70,260.0" fill="#f8d7da"/>
+<text x="81.4" y="404.4" fill="#a12">zona de dor</text>
+<polygon points="450,70 260.0,70 450,260.0" fill="#fff3cd"/>
+<text x="343.59999999999997" y="89.0" fill="#856404">zona de inutilidade</text>
+<rect x="70" y="70" width="380" height="380" fill="none" stroke="#333"/>
+<line x1="70" y1="70" x2="450" y2="450" stroke="#2a6" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="267.6" y="252.4" fill="#2a6">Main Sequence (A + I = 1)</text>
+<text x="260.0" y="495" text-anchor="middle">I (instabilidade)</text>
+<text x="20" y="260.0" text-anchor="middle" transform="rotate(-90 20 260.0)">A (abstração)</text>
+<text x="70" y="466" text-anchor="middle">0</text>
+<text x="62" y="454" text-anchor="end">0</text>
+<text x="165.0" y="466" text-anchor="middle">0.25</text>
+<text x="62" y="359.0" text-anchor="end">0.25</text>
+<text x="260.0" y="466" text-anchor="middle">0.5</text>
+<text x="62" y="264.0" text-anchor="end">0.5</text>
+<text x="355.0" y="466" text-anchor="middle">0.75</text>
+<text x="62" y="169.0" text-anchor="end">0.75</text>
+<text x="450" y="466" text-anchor="middle">1</text>
+<text x="62" y="74" text-anchor="end">1</text>
+<circle cx="70.0" cy="450.0" r="6" fill="#246" fill-opacity="0.8"/>
+<text x="78.0" y="442.0" font-weight="bold">1</text>
+<text x="530" y="70"><tspan font-weight="bold">1</tspan> (I=0.00, A=0.00)</text>
+<text x="544" y="85">schemas</text>
+<circle cx="70.0" cy="70.0" r="6" fill="#246" fill-opacity="0.8"/>
+<text x="78.0" y="62.0" font-weight="bold">2</text>
+<text x="530" y="103"><tspan font-weight="bold">2</tspan> (I=0.00, A=1.00)</text>
+<text x="544" y="118">ports</text>
+<circle cx="260.0" cy="450.0" r="6" fill="#246" fill-opacity="0.8"/>
+<text x="268.0" y="442.0" font-weight="bold">3</text>
+<text x="530" y="136"><tspan font-weight="bold">3</tspan> (I=0.50, A=0.00)</text>
+<text x="544" y="151">adapters.gateway</text>
+<text x="544" y="165">adapters.tickets</text>
+<circle cx="324.6" cy="450.0" r="6" fill="#246" fill-opacity="0.8"/>
+<text x="332.6" y="442.0" font-weight="bold">4</text>
+<text x="530" y="183"><tspan font-weight="bold">4</tspan> (I=0.67, A=0.00)</text>
+<text x="544" y="198">classification</text>
+<text x="544" y="212">extraction</text>
+<text x="544" y="226">report</text>
+<text x="544" y="240">suggestion</text>
+<circle cx="450.0" cy="450.0" r="6" fill="#246" fill-opacity="0.8"/>
+<text x="458.0" y="442.0" font-weight="bold">5</text>
+<text x="530" y="258"><tspan font-weight="bold">5</tspan> (I=1.00, A=0.00)</text>
+<text x="544" y="273">main</text>
+</svg>

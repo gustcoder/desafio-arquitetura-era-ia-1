@@ -119,6 +119,69 @@ na frente dos providers.
   `TicketSource`, vira `adapters.tickets` e recebe o caminho pelo construtor. Sem isso ele
   continuaria importando `config`.
 
-## 6. Handoff para o agente
+## 6. Refatoração em escala e resultado
 
-*A preencher ao final da refatoração.*
+Aplicada a revisão 1: `config` dissolvido, `tickets` → `ports.TicketSource` +
+`adapters.tickets`, e `main` vira o ponto de composição (lê o ambiente e monta
+`GatewayClient` e `JsonlTicketSource`).
+
+| componente | Ca | Ce | I | A | D | zona de dor? |
+|---|---:|---:|---:|---:|---:|---|
+| `adapters.gateway` | 1 | 1 | 0.50 | 0.00 | 0.50 | não (I não é < 0,5) |
+| `adapters.tickets` | 1 | 1 | 0.50 | 0.00 | 0.50 | não |
+| `classification`, `extraction`, `suggestion`, `report` | 1 | 2 | 0.67 | 0.00 | 0.33 | não |
+| `main` | 0 | 7 | 1.00 | 0.00 | 0.00 | não |
+| `ports` | 6 | 0 | 0.00 | 1.00 | 0.00 | não |
+| `schemas` | 5 | 0 | 0.00 | 0.00 | 1.00 | sim: tipos de valor do contrato, declarado estável por natureza no ADR da métrica |
+
+Critério de pronto:
+
+1. Suíte de caracterização: 28/28 passando, com `git diff v1-coupled -- tests/characterization/`
+   vazio.
+2. Zona de dor: só `schemas`, que é a exceção declarada.
+3. O SDK `openai` aparece só em `adapters.gateway`, e só `main` importa esse componente.
+4. Os dois `grep` saem vazios. `docker compose exec app env` mostra só `GATEWAY_URL` e
+   `GATEWAY_API_KEY`.
+5. `/admin/calls` registra `classify`/`extract` em `gpt-fake-large` e `suggest`/`topics` em
+   `claude-fake-large`, como na v1.
+
+## 7. Handoff para o agente
+
+**Agente:** Claude Code (modelo Claude Opus 5.5), operando no repositório com acesso a shell,
+Docker e git. A pessoa de arquitetura definiu os limites e as decisões de produto, e o agente
+executou.
+
+**O que foi entregue ao agente:**
+
+- O enunciado e o diagnóstico da v1 (seção "Diagnóstico da v1" do README).
+- Este plano: alvos, estratégia e critério de pronto.
+- Os dois juízes, que o agente não pode alterar para fazer passar:
+  - a suíte de caracterização (congelada na tag `v1-coupled`);
+  - o script de métrica, com a régua fixa do requisito 3.
+- As restrições:
+  - não tocar em `provider-fake/`, `edge/` e `data/`;
+  - manter um modelo **large** por trás de cada capacidade;
+  - nenhum nome físico nem chave de provider em `app/`;
+  - não criar import só para mover número na fórmula.
+
+**Como a métrica e os testes foram usados para aceitar ou rejeitar:**
+
+- Cada passo foi aceito só com três condições:
+  - a suíte passando contra o compose reconstruído;
+  - a métrica movendo o componente na direção prevista na seção 2;
+  - `/admin/calls` mostrando os mesmos modelos físicos da v1.
+- **Rejeição 1 (estratégia).** A medição do piloto rejeitou a estratégia original para `config`
+  (D ficou em 1,00 com Ca 6 → 3) e gerou a revisão 1. Os testes estavam verdes, então foi a
+  métrica, e não os testes, que barrou o passo.
+- **Rejeição 2 (passo do agente).** No primeiro passo em escala, um comando do agente falhou no
+  meio: `git rm` recusou um arquivo modificado e interrompeu a sequência. O resultado ficou meio
+  aplicado, com `adapters/tickets.py` novo importando um `TicketSource` que `ports` ainda não
+  tinha.
+  - A métrica denunciou antes de qualquer teste rodar: `config` e `tickets` continuavam na
+    tabela, e `ports` tinha Ca = 6 sem o protocolo.
+  - O passo foi refeito e só então seguiu para a suíte.
+  - Lição registrada: depois de cada passo do agente, a métrica é o filtro barato que vem
+    antes do teste caro (~55 s).
+- O agente também **propôs** a política de fallback com modelo fraco a partir da comparação
+  large × mini, mas a decisão foi da pessoa responsável. É uma decisão de produto (ADR de
+  fallback).

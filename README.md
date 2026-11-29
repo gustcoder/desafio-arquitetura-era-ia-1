@@ -159,3 +159,15 @@ uv run --with-requirements tests/requirements.txt pytest tests/characterization 
 
 Sem `uv`: `pip install -r tests/requirements.txt && pytest tests/characterization -q`.
 As URLs podem ser trocadas por `EDGE_URL` e `PROVIDER_URL`.
+
+### Métrica de acoplamento
+
+Só usa a biblioteca padrão do Python (3.10+). Recebe a pasta `app/helpdesk/` de qualquer checkout
+e grava `metrics/results/<nome>.csv` e `metrics/results/<nome>.svg` (gráfico A × I com a
+Main Sequence):
+
+```bash
+python3 metrics/coupling.py app/helpdesk main                # checkout atual
+git worktree add ../v1 v1-coupled                            # medir uma tag
+python3 metrics/coupling.py ../v1/app/helpdesk v1-coupled
+```
